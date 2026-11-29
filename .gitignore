@@ -3,3 +3,4 @@ node_modules/
 prisma/generated/
 *.log
 .DS_Store
+prisma/generated/

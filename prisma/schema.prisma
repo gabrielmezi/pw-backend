@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Rol {
+  SOLICITANTE
+  TECNICO
+  ADMIN
+}
+
+enum EstadoTicket {
+  ABIERTO
+  EN_COLA
+  ASIGNADO
+  EN_ATENCION
+  CERRADO
+  CANCELADO
+}
+
+enum Prioridad {
+  BAJA
+  MEDIA
+  ALTA
+  CRITICA
+}
+
+model Usuario {
+  id          Int               @id @default(autoincrement())
+  nombre      String
+  email       String            @unique
+  password    String
+  rol         Rol               @default(SOLICITANTE)
+  activo      Boolean           @default(true)
+  tickets     Ticket[]          @relation("TicketSolicitante")
+  asignados   Ticket[]          @relation("TicketTecnico")
+  historial   TicketHistorial[]
+  comentarios Comentario[]
+  categorias  UsuarioCategoria[]
+}
+
+model Categoria {
+  id          Int                @id @default(autoincrement())
+  nombre      String
+  descripcion String?
+  activa      Boolean            @default(true)
+  tickets     Ticket[]
+  tecnicos    UsuarioCategoria[]
+}
+
+model Ambiente {
+  id        Int      @id @default(autoincrement())
+  nombre    String
+  ubicacion String?
+  activo    Boolean  @default(true)
+  tickets   Ticket[]
+}
+
+model UsuarioCategoria {
+  idUsuario   Int
+  idCategoria Int
+  usuario     Usuario   @relation(fields: [idUsuario], references: [id])
+  categoria   Categoria @relation(fields: [idCategoria], references: [id])
+
+  @@id([idUsuario, idCategoria])
+}
+
+model Ticket {
+  id            Int             @id @default(autoincrement())
+  titulo        String
+  descripcion   String
+  estado        EstadoTicket    @default(ABIERTO)
+  prioridad     Prioridad       @default(MEDIA)
+  fechaCreacion DateTime        @default(now())
+  fechaCierre   DateTime?
+  idSolicitante Int
+  idTecnico     Int?
+  idCategoria   Int
+  idAmbiente    Int?
+  solicitante   Usuario         @relation("TicketSolicitante", fields: [idSolicitante], references: [id])
+  tecnico       Usuario?        @relation("TicketTecnico", fields: [idTecnico], references: [id])
+  categoria     Categoria       @relation(fields: [idCategoria], references: [id])
+  ambiente      Ambiente?       @relation(fields: [idAmbiente], references: [id])
+  historial     TicketHistorial[]
+  comentarios   Comentario[]
+}
+
+model TicketHistorial {
+  id             Int           @id @default(autoincrement())
+  idTicket       Int
+  estadoAnterior EstadoTicket?
+  estadoNuevo    EstadoTicket
+  fecha          DateTime      @default(now())
+  idUsuario      Int
+  ticket         Ticket        @relation(fields: [idTicket], references: [id])
+  usuario        Usuario       @relation(fields: [idUsuario], references: [id])
+}
+
+model Comentario {
+  id        Int      @id @default(autoincrement())
+  idTicket  Int
+  idUsuario Int
+  texto     String
+  fecha     DateTime @default(now())
+  ticket    Ticket   @relation(fields: [idTicket], references: [id])
+  usuario   Usuario  @relation(fields: [idUsuario], references: [id])
+}
