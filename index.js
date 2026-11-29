@@ -17,6 +17,7 @@ const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false }
 })
+
 const prisma = new PrismaClient({ adapter })
 
 // ============ Health ============
@@ -45,21 +46,54 @@ app.get("/usuarios", async function(req, resp) {
   resp.json(usuarios)
 })
 
+// Campos de Usuario que se devuelven al front (nunca password)
+const usuarioPublico = {
+  id: true, nombre: true, apellidos: true, email: true, telefono: true,
+  unidad: true, vinculo: true, ambienteHabitual: true, rol: true, activo: true
+}
+
+app.get("/usuarios/:id", async function(req, resp) {
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: Number(req.params.id) },
+    select: usuarioPublico
+  })
+  if (!usuario) { resp.status(404).json({ msg: "Usuario no encontrado" }); return }
+  resp.json(usuario)
+})
+
 app.post("/usuarios", async function(req, resp) {
-  const data = req.body
-  const existente = await prisma.usuario.findUnique({ where: { email: data.email } })
+  // Solo se persisten los campos definidos en el schema
+  const { nombre, apellidos, email, password, telefono, unidad, vinculo, ambienteHabitual, rol } = req.body
+  const existente = await prisma.usuario.findUnique({ where: { email } })
   if (existente) {
     resp.status(400).json({ msg: "El email ya está registrado" })
     return
   }
-  const usuario = await prisma.usuario.create({ data })
-  resp.json({ msg: "", usuario: { id: usuario.id, nombre: usuario.nombre, email: usuario.email, rol: usuario.rol } })
+  const usuario = await prisma.usuario.create({
+    data: { nombre, apellidos, email, password, telefono, unidad, vinculo, ambienteHabitual, rol },
+    select: usuarioPublico
+  })
+  resp.json({ msg: "", usuario })
+})
+
+app.put("/usuarios/:id", async function(req, resp) {
+  const { nombre, apellidos, email, password, telefono, unidad, vinculo, ambienteHabitual } = req.body
+  const data = { nombre, apellidos, email, telefono, unidad, vinculo, ambienteHabitual }
+  // Si password viene vacío o undefined, no se actualiza
+  if (password) data.password = password
+  // Si no existe el usuario, Prisma lanza P2025 y el middleware responde 404
+  const usuario = await prisma.usuario.update({
+    where: { id: Number(req.params.id) },
+    data,
+    select: usuarioPublico
+  })
+  resp.json({ msg: "", usuario })
 })
 
 // ============ Categorías ============
 app.get("/categorias", async function(req, resp) {
   const categorias = await prisma.categoria.findMany({
-    include: { tecnicos: { include: { usuario: { select: { id: true, nombre: true } } } } }
+    include: { tecnicos: { include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } } } }
   })
   resp.json(categorias)
 })
@@ -67,7 +101,7 @@ app.get("/categorias", async function(req, resp) {
 app.get("/categorias/:id", async function(req, resp) {
   const categoria = await prisma.categoria.findUnique({
     where: { id: Number(req.params.id) },
-    include: { tecnicos: { include: { usuario: true } } }
+    include: { tecnicos: { include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } } } }
   })
   if (!categoria) { resp.status(404).json({ msg: "Categoría no encontrada" }); return }
   resp.json(categoria)
@@ -125,8 +159,8 @@ app.get("/tickets", async function(req, resp) {
   const tickets = await prisma.ticket.findMany({
     where,
     include: {
-      solicitante: { select: { id: true, nombre: true, email: true } },
-      tecnico: { select: { id: true, nombre: true, email: true } },
+      solicitante: { select: { id: true, nombre: true, email: true, rol: true } },
+      tecnico: { select: { id: true, nombre: true, email: true, rol: true } },
       categoria: true,
       ambiente: true,
     },
@@ -139,12 +173,12 @@ app.get("/tickets/:id", async function(req, resp) {
   const ticket = await prisma.ticket.findUnique({
     where: { id: Number(req.params.id) },
     include: {
-      solicitante: { select: { id: true, nombre: true, email: true } },
-      tecnico: { select: { id: true, nombre: true, email: true } },
+      solicitante: { select: { id: true, nombre: true, email: true, rol: true } },
+      tecnico: { select: { id: true, nombre: true, email: true, rol: true } },
       categoria: true,
       ambiente: true,
-      historial: { include: { usuario: { select: { id: true, nombre: true } } }, orderBy: { fecha: "asc" } },
-      comentarios: { include: { usuario: { select: { id: true, nombre: true } } }, orderBy: { fecha: "asc" } }
+      historial: { include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } }, orderBy: { fecha: "asc" } },
+      comentarios: { include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } }, orderBy: { fecha: "asc" } }
     }
   })
   if (!ticket) { resp.status(404).json({ msg: "Ticket no encontrado" }); return }
@@ -221,7 +255,7 @@ app.delete("/tickets/:id", async function(req, resp) {
 app.get("/tickets/:id/historial", async function(req, resp) {
   const historial = await prisma.ticketHistorial.findMany({
     where: { idTicket: Number(req.params.id) },
-    include: { usuario: { select: { id: true, nombre: true } } },
+    include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } },
     orderBy: { fecha: "asc" }
   })
   resp.json(historial)
@@ -236,7 +270,7 @@ app.post("/tickets/:id/comentarios", async function(req, resp) {
       idUsuario: Number(idUsuario),
       texto
     },
-    include: { usuario: { select: { id: true, nombre: true } } }
+    include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } }
   })
   resp.json({ msg: "", comentario })
 })

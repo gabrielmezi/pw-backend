@@ -32,11 +32,16 @@ enum Prioridad {
 model Usuario {
   id          Int               @id @default(autoincrement())
   nombre      String
+  apellidos        String?
   email       String            @unique
   password    String
+  telefono         String?
+  unidad           String?
+  vinculo          String?
+  ambienteHabitual String?
   rol         Rol               @default(SOLICITANTE)
   activo      Boolean           @default(true)
-  tickets     Ticket[]          @relation("TicketSolicitante")
+  tickets   Ticket[]          @relation("TicketSolicitante")
   asignados   Ticket[]          @relation("TicketTecnico")
   historial   TicketHistorial[]
   comentarios Comentario[]

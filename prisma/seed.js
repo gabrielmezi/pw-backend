@@ -19,19 +19,24 @@ async function main() {
   await prisma.usuario.deleteMany()
 
   const admin = await prisma.usuario.create({
-    data: { nombre: "Admin Ulima", email: "admin@ulima.edu.pe", password: "admin123", rol: "ADMIN" }
+    data: { nombre: "Admin Ulima", email: "admin@ulima.edu.pe", password: "admin123", rol: "ADMIN",
+      apellidos: "Ulima", telefono: "999111222", unidad: "Dirección de Infraestructura", vinculo: "Supervisor", ambienteHabitual: null }
   })
   const tecnico1 = await prisma.usuario.create({
-    data: { nombre: "Carlos Técnico", email: "carlos@ulima.edu.pe", password: "tecnico123", rol: "TECNICO" }
+    data: { nombre: "Carlos Técnico", email: "carlos@ulima.edu.pe", password: "tecnico123", rol: "TECNICO",
+      apellidos: "Técnico", telefono: "999333444", unidad: "Redes", vinculo: "Técnico", ambienteHabitual: "Laboratorio A" }
   })
   const tecnico2 = await prisma.usuario.create({
-    data: { nombre: "María Técnica", email: "maria@ulima.edu.pe", password: "tecnico123", rol: "TECNICO" }
+    data: { nombre: "María Técnica", email: "maria@ulima.edu.pe", password: "tecnico123", rol: "TECNICO",
+      apellidos: "Técnica", telefono: "999555666", unidad: "Software", vinculo: "Técnico", ambienteHabitual: "Aula 305" }
   })
   const sol1 = await prisma.usuario.create({
-    data: { nombre: "Juan Solicitante", email: "juan@ulima.edu.pe", password: "user123", rol: "SOLICITANTE" }
+    data: { nombre: "Juan Solicitante", email: "juan@ulima.edu.pe", password: "user123", rol: "SOLICITANTE",
+      apellidos: "Solicitante", telefono: "999777888", unidad: "Ingeniería de Sistemas", vinculo: "Alumno", ambienteHabitual: null }
   })
   const sol2 = await prisma.usuario.create({
-    data: { nombre: "Ana Solicitante", email: "ana@ulima.edu.pe", password: "user123", rol: "SOLICITANTE" }
+    data: { nombre: "Ana Solicitante", email: "ana@ulima.edu.pe", password: "user123", rol: "SOLICITANTE",
+      apellidos: "Solicitante", telefono: "999999000", unidad: "Ingeniería Industrial", vinculo: "Alumno", ambienteHabitual: null }
   })
 
   const catRedes = await prisma.categoria.create({
