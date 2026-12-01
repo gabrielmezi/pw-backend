@@ -141,6 +141,40 @@ app.put("/usuarios/:id/password", async function(req, resp) {
   resp.json({ msg: "Contraseña actualizada" })
 })
 
+// Reemplaza las categorías asignadas a un usuario (matriz Técnicos por Categoría)
+app.put("/usuarios/:id/categorias", async function(req, resp) {
+  const idUsuario = Number(req.params.id)
+  const { idsCategorias } = req.body
+  if (!Array.isArray(idsCategorias)) {
+    resp.status(400).json({ msg: "idsCategorias debe ser un arreglo de IDs" })
+    return
+  }
+  // Se normalizan a números y se quitan duplicados
+  const ids = [...new Set(idsCategorias.map(Number))]
+  if (ids.some(id => !Number.isInteger(id) || id <= 0)) {
+    resp.status(400).json({ msg: "idsCategorias debe contener solo IDs válidos" })
+    return
+  }
+  const usuario = await prisma.usuario.findUnique({ where: { id: idUsuario } })
+  if (!usuario) { resp.status(404).json({ msg: "Usuario no encontrado" }); return }
+  const existentes = await prisma.categoria.count({ where: { id: { in: ids } } })
+  if (existentes !== ids.length) {
+    resp.status(400).json({ msg: "Una o más categorías no existen" })
+    return
+  }
+  // Borrar y crear en una sola transacción para no dejar la matriz a medias
+  await prisma.$transaction([
+    prisma.usuarioCategoria.deleteMany({ where: { idUsuario } }),
+    prisma.usuarioCategoria.createMany({
+      data: ids.map(idCategoria => ({ idUsuario, idCategoria }))
+    })
+  ])
+  const categorias = await prisma.categoria.findMany({
+    where: { tecnicos: { some: { idUsuario } } }
+  })
+  resp.json({ msg: "Actualizado", categorias })
+})
+
 // ============ Categorías ============
 const PRIORIDADES = Object.values(Prioridad)
 
