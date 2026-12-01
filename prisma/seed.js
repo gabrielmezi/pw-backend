@@ -40,13 +40,16 @@ async function main() {
   })
 
   const catRedes = await prisma.categoria.create({
-    data: { nombre: "Redes", descripcion: "Problemas de conectividad" }
+    data: { nombre: "Redes", descripcion: "Problemas de conectividad", prioridad: "ALTA", tiempoEsperado: 8 }
   })
   const catHardware = await prisma.categoria.create({
-    data: { nombre: "Hardware", descripcion: "Equipos y periféricos" }
+    data: { nombre: "Hardware", descripcion: "Equipos y periféricos", prioridad: "MEDIA", tiempoEsperado: 24 }
   })
   const catSoftware = await prisma.categoria.create({
-    data: { nombre: "Software", descripcion: "Aplicaciones y licencias" }
+    data: { nombre: "Software", descripcion: "Aplicaciones y licencias", prioridad: "BAJA", tiempoEsperado: 72 }
+  })
+  await prisma.categoria.create({
+    data: { nombre: "Electricidad", descripcion: "Cortes de energía y tableros eléctricos", prioridad: "CRITICA", tiempoEsperado: 2 }
   })
 
   await prisma.usuarioCategoria.createMany({
@@ -57,9 +60,19 @@ async function main() {
     ]
   })
 
-  const amb1 = await prisma.ambiente.create({ data: { nombre: "Laboratorio A", ubicacion: "Pabellón 1 - 201" } })
-  const amb2 = await prisma.ambiente.create({ data: { nombre: "Aula 305", ubicacion: "Pabellón 2 - 305" } })
-  const amb3 = await prisma.ambiente.create({ data: { nombre: "Biblioteca", ubicacion: "Pabellón Central" } })
+  // nombre = código del ambiente
+  const amb1 = await prisma.ambiente.create({
+    data: { nombre: "H-210", ubicacion: "Pabellón H - piso 2", tipo: "Laboratorio de redes", pabellon: "H", piso: 2, capacidad: 30 }
+  })
+  const amb2 = await prisma.ambiente.create({
+    data: { nombre: "E-305", ubicacion: "Pabellón E - piso 3", tipo: "Aula", pabellon: "E", piso: 3, capacidad: 45 }
+  })
+  const amb3 = await prisma.ambiente.create({
+    data: { nombre: "B-101", ubicacion: "Pabellón B - piso 1", tipo: "Biblioteca", pabellon: "B", piso: 1, capacidad: 120 }
+  })
+  await prisma.ambiente.create({
+    data: { nombre: "A-201", ubicacion: "Pabellón A - piso 2", tipo: "Aula", pabellon: "A", piso: 2, capacidad: 40 }
+  })
 
   const t1 = await prisma.ticket.create({
     data: {

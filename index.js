@@ -2,7 +2,7 @@ import express from "express"
 import bodyParser from "body-parser"
 import cors from "cors"
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient } from "./prisma/generated/prisma/index.js"
+import { PrismaClient, Prioridad } from "./prisma/generated/prisma/index.js"
 import "dotenv/config"
 import { corsOptions } from "./cors.js"
 
@@ -26,14 +26,48 @@ app.get("/health", function(req, resp) {
 })
 
 // ============ Login ============
+const MAX_INTENTOS = 5
+const MINUTOS_BLOQUEO = 15
+
 app.post("/login", async function(req, resp) {
   const { email, password } = req.body
   const usuario = await prisma.usuario.findFirst({
-    where: { email, password, activo: true }
+    where: { email, activo: true }
   })
+  // Correo inexistente: no se revela si existe ni cuántos intentos quedan
   if (usuario == null) {
     resp.status(401).json({ msg: "Credenciales inválidas", usuario: null })
     return
+  }
+  // Cuenta bloqueada: no se valida la contraseña
+  if (usuario.bloqueadoHasta && usuario.bloqueadoHasta > new Date()) {
+    resp.status(423).json({ msg: "Cuenta bloqueada", bloqueadoHasta: usuario.bloqueadoHasta })
+    return
+  }
+  if (usuario.password !== password) {
+    // Incremento atómico del contador de intentos fallidos
+    const actualizado = await prisma.usuario.update({
+      where: { id: usuario.id },
+      data: { intentosFallidos: { increment: 1 } }
+    })
+    if (actualizado.intentosFallidos >= MAX_INTENTOS) {
+      const bloqueadoHasta = new Date(Date.now() + MINUTOS_BLOQUEO * 60 * 1000)
+      await prisma.usuario.update({
+        where: { id: usuario.id },
+        data: { intentosFallidos: 0, bloqueadoHasta }
+      })
+      resp.status(423).json({ msg: "Cuenta bloqueada", bloqueadoHasta })
+      return
+    }
+    resp.status(401).json({ msg: "Credenciales inválidas", intentosRestantes: MAX_INTENTOS - actualizado.intentosFallidos })
+    return
+  }
+  // Login correcto: se reinicia el contador y el bloqueo
+  if (usuario.intentosFallidos !== 0 || usuario.bloqueadoHasta !== null) {
+    await prisma.usuario.update({
+      where: { id: usuario.id },
+      data: { intentosFallidos: 0, bloqueadoHasta: null }
+    })
   }
   resp.json({ msg: "", usuario: { id: usuario.id, nombre: usuario.nombre, apellidos: usuario.apellidos, email: usuario.email, rol: usuario.rol } })
 })
@@ -90,7 +124,48 @@ app.put("/usuarios/:id", async function(req, resp) {
   resp.json({ msg: "", usuario })
 })
 
+app.put("/usuarios/:id/password", async function(req, resp) {
+  const { actual, nueva } = req.body
+  const usuario = await prisma.usuario.findUnique({ where: { id: Number(req.params.id) } })
+  if (!usuario) { resp.status(404).json({ msg: "Usuario no encontrado" }); return }
+  if (usuario.password !== actual) {
+    resp.status(401).json({ msg: "La contraseña actual no es correcta" })
+    return
+  }
+  // Mínimo 8 caracteres, al menos una mayúscula y al menos un número
+  if (typeof nueva !== "string" || nueva.length < 8 || !/[A-Z]/.test(nueva) || !/[0-9]/.test(nueva)) {
+    resp.status(400).json({ msg: "La nueva contraseña debe tener al menos 8 caracteres, una mayúscula y un número" })
+    return
+  }
+  await prisma.usuario.update({ where: { id: usuario.id }, data: { password: nueva } })
+  resp.json({ msg: "Contraseña actualizada" })
+})
+
 // ============ Categorías ============
+const PRIORIDADES = Object.values(Prioridad)
+
+// Arma el data de Categoría solo con campos del schema y los valida.
+// Devuelve { data } o { error } con el mensaje para el 400.
+function datosCategoria(body) {
+  const { nombre, descripcion, activa, prioridad, tiempoEsperado } = body
+  const data = { nombre, descripcion, activa }
+  if (prioridad !== undefined) {
+    if (!PRIORIDADES.includes(prioridad)) {
+      return { error: `La prioridad debe ser una de: ${PRIORIDADES.join(", ")}` }
+    }
+    data.prioridad = prioridad
+  }
+  if (tiempoEsperado === null || tiempoEsperado === "") {
+    data.tiempoEsperado = null
+  } else if (tiempoEsperado !== undefined) {
+    const horas = Number(tiempoEsperado)
+    if (!Number.isInteger(horas) || horas <= 0) {
+      return { error: "El tiempo esperado debe ser un número mayor que cero" }
+    }
+    data.tiempoEsperado = horas
+  }
+  return { data }
+}
 app.get("/categorias", async function(req, resp) {
   const categorias = await prisma.categoria.findMany({
     include: { tecnicos: { include: { usuario: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } } } } }
@@ -108,14 +183,18 @@ app.get("/categorias/:id", async function(req, resp) {
 })
 
 app.post("/categorias", async function(req, resp) {
-  const categoria = await prisma.categoria.create({ data: req.body })
+  const { data, error } = datosCategoria(req.body)
+  if (error) { resp.status(400).json({ msg: error }); return }
+  const categoria = await prisma.categoria.create({ data })
   resp.json({ msg: "", categoria })
 })
 
 app.put("/categorias/:id", async function(req, resp) {
+  const { data, error } = datosCategoria(req.body)
+  if (error) { resp.status(400).json({ msg: error }); return }
   const categoria = await prisma.categoria.update({
     where: { id: Number(req.params.id) },
-    data: req.body
+    data
   })
   resp.json({ msg: "", categoria })
 })
@@ -134,15 +213,38 @@ app.get("/ambientes", async function(req, resp) {
   resp.json(ambientes)
 })
 
+// Valida un entero >= 0 opcional. Devuelve undefined (no viene), null (vaciar),
+// el número, o NaN si es inválido.
+function enteroNoNegativo(valor) {
+  if (valor === undefined) return undefined
+  if (valor === null || valor === "") return null
+  const n = Number(valor)
+  return Number.isInteger(n) && n >= 0 ? n : NaN
+}
+
+// Arma el data de Ambiente solo con campos del schema y los valida.
+function datosAmbiente(body) {
+  const { nombre, ubicacion, tipo, pabellon, sede, activo } = body
+  const piso = enteroNoNegativo(body.piso)
+  const capacidad = enteroNoNegativo(body.capacidad)
+  if (Number.isNaN(piso)) return { error: "El piso debe ser un número entero mayor o igual a cero" }
+  if (Number.isNaN(capacidad)) return { error: "La capacidad debe ser un número entero mayor o igual a cero" }
+  return { data: { nombre, ubicacion, tipo, pabellon, piso, sede, capacidad, activo } }
+}
+
 app.post("/ambientes", async function(req, resp) {
-  const ambiente = await prisma.ambiente.create({ data: req.body })
+  const { data, error } = datosAmbiente(req.body)
+  if (error) { resp.status(400).json({ msg: error }); return }
+  const ambiente = await prisma.ambiente.create({ data })
   resp.json({ msg: "", ambiente })
 })
 
 app.put("/ambientes/:id", async function(req, resp) {
+  const { data, error } = datosAmbiente(req.body)
+  if (error) { resp.status(400).json({ msg: error }); return }
   const ambiente = await prisma.ambiente.update({
     where: { id: Number(req.params.id) },
-    data: req.body
+    data
   })
   resp.json({ msg: "", ambiente })
 })
@@ -187,11 +289,18 @@ app.get("/tickets/:id", async function(req, resp) {
 
 app.post("/tickets", async function(req, resp) {
   const { titulo, descripcion, prioridad, idSolicitante, idCategoria, idAmbiente } = req.body
+  // Si no llega prioridad, se hereda la de la categoría
+  let prioridadFinal = prioridad
+  if (!prioridadFinal) {
+    const categoria = await prisma.categoria.findUnique({ where: { id: Number(idCategoria) } })
+    if (!categoria) { resp.status(404).json({ msg: "Categoría no encontrada" }); return }
+    prioridadFinal = categoria.prioridad
+  }
   const ticket = await prisma.ticket.create({
     data: {
       titulo,
       descripcion,
-      prioridad: prioridad ?? "MEDIA",
+      prioridad: prioridadFinal,
       estado: "EN_COLA",
       idSolicitante: Number(idSolicitante),
       idCategoria: Number(idCategoria),

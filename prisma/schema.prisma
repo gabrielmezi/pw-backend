@@ -30,37 +30,46 @@ enum Prioridad {
 }
 
 model Usuario {
-  id          Int               @id @default(autoincrement())
-  nombre      String
+  id               Int                @id @default(autoincrement())
+  nombre           String
   apellidos        String?
-  email       String            @unique
-  password    String
+  email            String             @unique
+  password         String
   telefono         String?
   unidad           String?
   vinculo          String?
   ambienteHabitual String?
-  rol         Rol               @default(SOLICITANTE)
-  activo      Boolean           @default(true)
-  tickets   Ticket[]          @relation("TicketSolicitante")
-  asignados   Ticket[]          @relation("TicketTecnico")
-  historial   TicketHistorial[]
-  comentarios Comentario[]
-  categorias  UsuarioCategoria[]
+  rol              Rol                @default(SOLICITANTE)
+  activo           Boolean            @default(true)
+  intentosFallidos Int                @default(0)
+  bloqueadoHasta   DateTime?
+  tickets          Ticket[]           @relation("TicketSolicitante")
+  asignados        Ticket[]           @relation("TicketTecnico")
+  historial        TicketHistorial[]
+  comentarios      Comentario[]
+  categorias       UsuarioCategoria[]
 }
 
 model Categoria {
-  id          Int                @id @default(autoincrement())
-  nombre      String
-  descripcion String?
-  activa      Boolean            @default(true)
-  tickets     Ticket[]
-  tecnicos    UsuarioCategoria[]
+  id             Int                @id @default(autoincrement())
+  nombre         String
+  descripcion    String?
+  prioridad      Prioridad          @default(MEDIA)
+  tiempoEsperado Int?
+  activa         Boolean            @default(true)
+  tickets        Ticket[]
+  tecnicos       UsuarioCategoria[]
 }
 
 model Ambiente {
   id        Int      @id @default(autoincrement())
   nombre    String
   ubicacion String?
+  tipo      String?
+  pabellon  String?
+  piso      Int?
+  sede      String?  @default("Campus Monterrico")
+  capacidad Int?
   activo    Boolean  @default(true)
   tickets   Ticket[]
 }
@@ -75,21 +84,21 @@ model UsuarioCategoria {
 }
 
 model Ticket {
-  id            Int             @id @default(autoincrement())
+  id            Int               @id @default(autoincrement())
   titulo        String
   descripcion   String
-  estado        EstadoTicket    @default(ABIERTO)
-  prioridad     Prioridad       @default(MEDIA)
-  fechaCreacion DateTime        @default(now())
+  estado        EstadoTicket      @default(ABIERTO)
+  prioridad     Prioridad         @default(MEDIA)
+  fechaCreacion DateTime          @default(now())
   fechaCierre   DateTime?
   idSolicitante Int
   idTecnico     Int?
   idCategoria   Int
   idAmbiente    Int?
-  solicitante   Usuario         @relation("TicketSolicitante", fields: [idSolicitante], references: [id])
-  tecnico       Usuario?        @relation("TicketTecnico", fields: [idTecnico], references: [id])
-  categoria     Categoria       @relation(fields: [idCategoria], references: [id])
-  ambiente      Ambiente?       @relation(fields: [idAmbiente], references: [id])
+  solicitante   Usuario           @relation("TicketSolicitante", fields: [idSolicitante], references: [id])
+  tecnico       Usuario?          @relation("TicketTecnico", fields: [idTecnico], references: [id])
+  categoria     Categoria         @relation(fields: [idCategoria], references: [id])
+  ambiente      Ambiente?         @relation(fields: [idAmbiente], references: [id])
   historial     TicketHistorial[]
   comentarios   Comentario[]
 }
