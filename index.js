@@ -35,13 +35,13 @@ app.post("/login", async function(req, resp) {
     resp.status(401).json({ msg: "Credenciales inválidas", usuario: null })
     return
   }
-  resp.json({ msg: "", usuario: { id: usuario.id, nombre: usuario.nombre, email: usuario.email, rol: usuario.rol } })
+  resp.json({ msg: "", usuario: { id: usuario.id, nombre: usuario.nombre, apellidos: usuario.apellidos, email: usuario.email, rol: usuario.rol } })
 })
 
 // ============ Usuarios ============
 app.get("/usuarios", async function(req, resp) {
   const usuarios = await prisma.usuario.findMany({
-    select: { id: true, nombre: true, email: true, rol: true, activo: true }
+    select: { id: true, nombre: true, apellidos: true, email: true, rol: true, activo: true }
   })
   resp.json(usuarios)
 })
@@ -93,7 +93,7 @@ app.put("/usuarios/:id", async function(req, resp) {
 // ============ Categorías ============
 app.get("/categorias", async function(req, resp) {
   const categorias = await prisma.categoria.findMany({
-    include: { tecnicos: { include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } } } }
+    include: { tecnicos: { include: { usuario: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } } } } }
   })
   resp.json(categorias)
 })
@@ -101,7 +101,7 @@ app.get("/categorias", async function(req, resp) {
 app.get("/categorias/:id", async function(req, resp) {
   const categoria = await prisma.categoria.findUnique({
     where: { id: Number(req.params.id) },
-    include: { tecnicos: { include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } } } }
+    include: { tecnicos: { include: { usuario: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } } } } }
   })
   if (!categoria) { resp.status(404).json({ msg: "Categoría no encontrada" }); return }
   resp.json(categoria)
@@ -159,8 +159,8 @@ app.get("/tickets", async function(req, resp) {
   const tickets = await prisma.ticket.findMany({
     where,
     include: {
-      solicitante: { select: { id: true, nombre: true, email: true, rol: true } },
-      tecnico: { select: { id: true, nombre: true, email: true, rol: true } },
+      solicitante: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } },
+      tecnico: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } },
       categoria: true,
       ambiente: true,
     },
@@ -173,12 +173,12 @@ app.get("/tickets/:id", async function(req, resp) {
   const ticket = await prisma.ticket.findUnique({
     where: { id: Number(req.params.id) },
     include: {
-      solicitante: { select: { id: true, nombre: true, email: true, rol: true } },
-      tecnico: { select: { id: true, nombre: true, email: true, rol: true } },
+      solicitante: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } },
+      tecnico: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } },
       categoria: true,
       ambiente: true,
-      historial: { include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } }, orderBy: { fecha: "asc" } },
-      comentarios: { include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } }, orderBy: { fecha: "asc" } }
+      historial: { include: { usuario: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } } }, orderBy: { fecha: "asc" } },
+      comentarios: { include: { usuario: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } } }, orderBy: { fecha: "asc" } }
     }
   })
   if (!ticket) { resp.status(404).json({ msg: "Ticket no encontrado" }); return }
@@ -255,7 +255,7 @@ app.delete("/tickets/:id", async function(req, resp) {
 app.get("/tickets/:id/historial", async function(req, resp) {
   const historial = await prisma.ticketHistorial.findMany({
     where: { idTicket: Number(req.params.id) },
-    include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } },
+    include: { usuario: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } } },
     orderBy: { fecha: "asc" }
   })
   resp.json(historial)
@@ -270,7 +270,7 @@ app.post("/tickets/:id/comentarios", async function(req, resp) {
       idUsuario: Number(idUsuario),
       texto
     },
-    include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } }
+    include: { usuario: { select: { id: true, nombre: true, apellidos: true, email: true, rol: true } } }
   })
   resp.json({ msg: "", comentario })
 })
