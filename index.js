@@ -141,6 +141,27 @@ app.put("/usuarios/:id/password", async function(req, resp) {
   resp.json({ msg: "Contraseña actualizada" })
 })
 
+// Recuperación de contraseña SIMULADA (HU 1.5): no envía correo ni valida token,
+// actualiza directamente. Solo para la demo del flujo.
+app.post("/recuperar-password", async function(req, resp) {
+  const { email, nuevaPassword } = req.body
+  // Sin email, findUnique lanzaría un error de Prisma (500)
+  if (typeof email !== "string" || email === "") {
+    resp.status(400).json({ msg: "El email es obligatorio" })
+    return
+  }
+  const usuario = await prisma.usuario.findUnique({ where: { email } })
+  if (!usuario) { resp.status(404).json({ msg: "Usuario no encontrado" }); return }
+  // Misma regla que en "Mi cuenta": mínimo 8 caracteres, una mayúscula y un número
+  if (typeof nuevaPassword !== "string" || nuevaPassword.length < 8 || !/[A-Z]/.test(nuevaPassword) || !/[0-9]/.test(nuevaPassword)) {
+    resp.status(400).json({ msg: "La nueva contraseña debe tener al menos 8 caracteres, una mayúscula y un número" })
+    return
+  }
+  // Las contraseñas se guardan en texto plano en este proyecto
+  await prisma.usuario.update({ where: { id: usuario.id }, data: { password: nuevaPassword } })
+  resp.json({ msg: "Contraseña actualizada" })
+})
+
 // Reemplaza las categorías asignadas a un usuario (matriz Técnicos por Categoría)
 app.put("/usuarios/:id/categorias", async function(req, resp) {
   const idUsuario = Number(req.params.id)
