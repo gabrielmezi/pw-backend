@@ -1,6 +1,22 @@
+# Dependencias
 node_modules/
+
+# Variables de entorno (contienen DATABASE_URL con usuario y contraseña de Render)
 .env
+.env.*
+!.env.example
+
+# Cliente de Prisma generado (se regenera con npm run db:generate)
 prisma/generated/
+
+# Entregables de G5: el .txt con la cadena de conexión y el ZIP no van al repo
+*.txt
+*.zip
+
+# Logs
 *.log
+
+# Sistema operativo y editores
 .DS_Store
-prisma/generated/
+.vscode/
+.idea/
